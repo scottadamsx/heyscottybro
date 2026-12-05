@@ -112,13 +112,13 @@ export function BuildWithAIModal({ known, profile, onClose, onDraft }) {
   );
 }
 
-/** Add an exercise to a workout in progress. */
-export function AddExerciseModal({ knownNames = [], onClose, onSave }) {
+/** Add an exercise to a workout in progress, or edit one that's already in it (pass `initial`). */
+export function AddExerciseModal({ knownNames = [], initial = null, onClose, onSave }) {
   const listId = useId();
-  const [r, setR] = useState(blankExercise());
+  const [r, setR] = useState(() => (initial ? { ...blankExercise(), ...initial, startWeightLb: initial.startWeightLb ?? "" } : blankExercise()));
   const set = (k) => (e) => setR((x) => ({ ...x, [k]: e.target.value }));
   return (
-    <FormModal title="Add exercise" submitLabel="Add" submitDisabled={!r.name.trim()} onClose={onClose}
+    <FormModal title={initial ? "Edit exercise" : "Add exercise"} submitLabel={initial ? "Save" : "Add"} submitDisabled={!r.name.trim()} onClose={onClose}
       onSubmit={() => onSave(cleanExercises([r])[0])}>
       <ExerciseNames id={listId} names={knownNames} />
       <Field label="Exercise"><input list={listId} value={r.name} onChange={set("name")} placeholder="Bench Press" data-autofocus required /></Field>

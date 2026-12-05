@@ -15,6 +15,14 @@ export const PROGRESSION_HISTORY_LIMIT = 6;
 const norm = (name) => String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
 export const sameExercise = (a, b) => norm(a) === norm(b);
 
+/** Swap one exercise in a session's list (matched by name); appends it when the
+ *  exercise was only backed by logged sets and isn't in the list yet. */
+export function replaceExercise(exercises, oldName, next) {
+  return exercises.some((e) => sameExercise(e.name, oldName))
+    ? exercises.map((e) => (sameExercise(e.name, oldName) ? next : e))
+    : [...exercises, next];
+}
+
 /** Plate-friendly jump: 5 lb from 20 lb up, 2.5 lb below that. */
 export function increment(weightLb) {
   return weightLb >= 20 ? 5 : 2.5;

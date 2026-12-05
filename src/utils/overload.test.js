@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { e1rm, increment, isPersonalBest, prefillSet, progressionHistory, roundLb, sessionsFor, suggestNext } from "./overload.js";
+import { e1rm, increment, isPersonalBest, prefillSet, progressionHistory, replaceExercise, roundLb, sessionsFor, suggestNext } from "./overload.js";
 
 let seq = 0;
 /** session(date, "Bench", [[weight, reps], ...]) → history rows */
@@ -164,4 +164,13 @@ test("personal best compares estimated 1RM with every earlier set", () => {
   assert.equal(isPersonalBest(history, "Bench", { weightLb: 140, reps: 10 }), true);
   assert.equal(isPersonalBest(history, "Bench", { weightLb: 135, reps: 10 }), false);
   assert.equal(isPersonalBest([], "Bench", { weightLb: 135, reps: 10 }), false, "the very first set isn't a PR");
+});
+
+test("replaceExercise: swaps the named exercise, appends one that was only backed by sets", () => {
+  const list = [{ name: "Bench", sets: 3 }, { name: "Row", sets: 4 }];
+  const edited = replaceExercise(list, "bench", { name: "Bench Press", sets: 5 });
+  assert.deepEqual(edited, [{ name: "Bench Press", sets: 5 }, { name: "Row", sets: 4 }]);
+  const appended = replaceExercise(list, "Dips", { name: "Dips", sets: 3 });
+  assert.deepEqual(appended, [{ name: "Bench", sets: 3 }, { name: "Row", sets: 4 }, { name: "Dips", sets: 3 }]);
+  assert.deepEqual(list, [{ name: "Bench", sets: 3 }, { name: "Row", sets: 4 }], "the original list is untouched");
 });

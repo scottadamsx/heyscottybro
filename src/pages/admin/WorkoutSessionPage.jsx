@@ -6,7 +6,7 @@ import { useConfirm } from "../../hooks/useConfirm";
 import { AddExerciseModal, LogSetModal } from "../../components/health/WorkoutModals";
 import * as api from "../../api/healthApi";
 import { onDataChange } from "../../utils/dataEvents";
-import { DEFAULT_TARGET, e1rm, prefillSet, sameExercise, sessionsFor, suggestNext } from "../../utils/overload";
+import { DEFAULT_TARGET, e1rm, prefillSet, replaceExercise, sameExercise, sessionsFor, suggestNext } from "../../utils/overload";
 import { loadHint } from "../../utils/plates";
 import { formatDisplayDate } from "../../utils/plannerUtils";
 import { toDateStr } from "../../utils/dates";
@@ -126,6 +126,20 @@ export default function WorkoutSessionPage() {
     if (item.ex.restSec > 0) setRest({ until: Date.now() + item.ex.restSec * 1000, exercise: item.ex.name });
   };
 
+  const saveExerciseEdit = async (item, next) => {
+    const oldName = item.ex.name;
+    if (view.exercises.some((x) => !sameExercise(x.ex.name, oldName) && sameExercise(x.ex.name, next.name))) {
+      throw new Error(`${next.name} is already in this workout.`);
+    }
+    await api.updateSessionExercises(session.id, replaceExercise(session.exercises, oldName, next));
+    // Sets are matched to an exercise by name, so a rename has to move this workout's logged sets too.
+    if (!sameExercise(oldName, next.name)) {
+      for (const s of session.sets.filter((x) => sameExercise(x.exercise, oldName))) {
+        await api.updateSet(s.id, { exercise: next.name, setNumber: s.setNumber, weightLb: s.weightLb, reps: s.reps, rpe: s.rpe });
+      }
+    }
+  };
+
   const discard = async () => {
     const n = session.sets.length;
     if (!(await confirm(`Discard this workout${n ? ` and its ${n} logged set${n === 1 ? "" : "s"}` : ""}? This can't be undone.`, { title: live ? "Discard workout" : "Delete workout", confirmLabel: live ? "Discard" : "Delete" }))) return;
@@ -182,7 +196,14 @@ export default function WorkoutSessionPage() {
                   <h3 className="exercise-name">{ex.name}</h3>
                   <p className="exercise-target">{ex.sets} × {ex.repMin === ex.repMax ? ex.repMin : `${ex.repMin}–${ex.repMax}`}{ex.restSec ? `, rest ${clock(ex.restSec)}` : ""}{ex.note ? `, ${ex.note}` : ""}</p>
                 </div>
-                <span className="exercise-count">{done.length}/{ex.sets}</span>
+                <div className="exercise-head-actions">
+                  <span className="exercise-count">{done.length}/{ex.sets}</span>
+                  {live && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setModal({ type: "editExercise", item })} aria-label={`Edit ${ex.name}`}>
+                      <i className="fa-solid fa-pen" aria-hidden="true" /> Edit
+                    </button>
+                  )}
+                </div>
               </div>
 
               {live && (
@@ -277,6 +298,14 @@ export default function WorkoutSessionPage() {
             if (view.exercises.some((x) => sameExercise(x.ex.name, ex.name))) throw new Error(`${ex.name} is already in this workout.`);
             return api.updateSessionExercises(session.id, [...session.exercises, ex]);
           }}
+        />
+      )}
+      {modal?.type === "editExercise" && (
+        <AddExerciseModal
+          initial={modal.item.ex}
+          knownNames={view.knownNames}
+          onClose={() => setModal(null)}
+          onSave={(next) => saveExerciseEdit(modal.item, next)}
         />
       )}
       {modal?.type === "finish" && (

@@ -2,6 +2,13 @@
 
 Append-only record of completed workspace changes. Git remains the line-level history; this log explains intent and outcome in plain language.
 
+## 2026-12-05 — BUG-107: exercises added during a live workout can now be edited
+
+- Scott reported he could not edit a new exercise he created during an active workout.
+- Root cause: the live workout page had no edit path for an exercise. The only editing was per set, and `updateSessionExercises` was only ever called by the Add flow to append. A mid-workout exercise (typo, wrong sets or reps) was stuck for the whole workout.
+- Fix: each exercise card on a live workout now has an Edit button that opens the exercise form prefilled (`AddExerciseModal` with an `initial` prop); saving replaces the exercise in the session list via the new pure `replaceExercise` helper (overload.js), rejects name clashes with the Add flow's message, and a rename also moves this session's logged sets to the new name via `updateSet`.
+- Verification: `replaceExercise` unit cases added to overload.test.js (18/18), full `npm test` chain passes, ESLint clean on touched files, production build passes. Live verification on the deployed build (add a new exercise in an active workout, edit its name and target, confirm it saves; desktop and 390px screenshots) runs from the main session.
+
 ## 2026-11-28 — BUG-106: Tasks page row actions spill past the card in Safari
 
 - Scott's desktop screenshot (Mac app, wide window) showed every Tasks & reminders row with its Done pill crossing the card's right border and the delete × outside the card.
