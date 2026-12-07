@@ -70,8 +70,8 @@ log set modal:
 - [x] Mode label and per-side weight text on the workout page; log-set modal label.
 - [x] Plan card `/side` on the Workouts tab.
 - [x] Lint, full tests, build. (overload 20/20, npm test exit 0, ESLint clean, build passes.)
-- [ ] Commit as Scott Adams, push main, verify on production (test workout, then remove the test data).
-- [ ] BUGS.md, WORKLOG.md, CHANGELOG.md, this document's validation record.
+- [x] Commit as Scott Adams, push main (296233e). Deploy confirmed on production: the served WorkoutSessionPage chunk contains "Unilateral · per side" / "Bilateral" / "lb/side", the shared health chunk contains the Sides select and "Weight (per side)", the healthApi chunk contains the `unilateral` normalization, and the HealthPage chunk contains the plan-card `/side`. Interactive verification (open a workout, switch an exercise to unilateral, log a per-side test set, confirm totals, remove the test data, 390px check) still needs a live-browser pass and is handed to the parent job.
+- [x] BUGS.md, WORKLOG.md, CHANGELOG.md, this document's validation record.
 
 ## Approval
 
