@@ -15,6 +15,10 @@ export const PROGRESSION_HISTORY_LIMIT = 6;
 const norm = (name) => String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
 export const sameExercise = (a, b) => norm(a) === norm(b);
 
+/** How an exercise is loaded: "unilateral" (one side at a time, weight is per side)
+ *  only when the exercise record says so; everything else is bilateral. */
+export const exerciseMode = (ex) => (ex?.mode === "unilateral" ? "unilateral" : "bilateral");
+
 /** Swap one exercise in a session's list (matched by name); appends it when the
  *  exercise was only backed by logged sets and isn't in the list yet. */
 export function replaceExercise(exercises, oldName, next) {
@@ -138,12 +142,13 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
   }
   const last = past[0];
   const w = last.weightLb;
+  const unit = t.mode === "unilateral" ? "lb/side" : "lb"; // weights on a unilateral exercise are per side
   if (evidence.gap) {
     return {
       kind: "hold",
       weightLb: w,
       reps: t.repMin,
-      reason: `Repeat ${w} lb after a longer-than-usual break; use today's first set to adjust if needed.`,
+      reason: `Repeat ${w} ${unit} after a longer-than-usual break; use today's first set to adjust if needed.`,
       ...evidence,
     };
   }
@@ -160,7 +165,7 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
         weightLb: up,
         reps: t.repMin,
         increasePercent,
-        reason: `You reached ${t.repMax}+ on every planned set twice — add one ${Math.round((up - w) * 100) / 100} lb step (${increasePercent}%).`,
+        reason: `You reached ${t.repMax}+ on every planned set twice — add one ${Math.round((up - w) * 100) / 100} ${unit} step (${increasePercent}%).`,
         ...evidence,
       };
     }
@@ -168,7 +173,7 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
       kind: "hold",
       weightLb: w,
       reps: t.repMax,
-      reason: `Keep ${w} lb: the smallest available increase would exceed 10%.`,
+      reason: `Keep ${w} ${unit}: the smallest available increase would exceed 10%.`,
       ...evidence,
     };
   }
@@ -178,7 +183,7 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
       kind: "hold",
       weightLb: w,
       reps: t.repMax,
-      reason: `Keep ${w} lb once more: the completed session was above RPE 9.`,
+      reason: `Keep ${w} ${unit} once more: the completed session was above RPE 9.`,
       ...evidence,
     };
   }
@@ -192,7 +197,7 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
       kind: "reduce",
       weightLb: down,
       reps: t.repMin,
-      reason: `Two sessions fell short of ${t.repMin} reps or planned sets — lower one step to ${down} lb and rebuild.`,
+      reason: `Two sessions fell short of ${t.repMin} reps or planned sets — lower one step to ${down} ${unit} and rebuild.`,
       ...evidence,
     };
   }
@@ -202,7 +207,7 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
       kind: "repeat",
       weightLb: w,
       reps: t.repMin,
-      reason: `One session fell short of ${t.repMin} reps or planned sets — repeat ${w} lb before changing it.`,
+      reason: `One session fell short of ${t.repMin} reps or planned sets — repeat ${w} ${unit} before changing it.`,
       ...evidence,
     };
   }
@@ -213,8 +218,8 @@ export function suggestNext({ history, exercise, target = {}, excludeSessionId, 
     weightLb: w,
     reps: Math.min(t.repMax, best + 1),
     reason: last.atTop
-      ? `Repeat ${w} lb: one more top-range session is needed before adding weight.`
-      : `Stay at ${w} lb and add one rep where you can (up to ${t.repMax}) before adding weight.`,
+      ? `Repeat ${w} ${unit}: one more top-range session is needed before adding weight.`
+      : `Stay at ${w} ${unit} and add one rep where you can (up to ${t.repMax}) before adding weight.`,
     ...evidence,
   };
 }

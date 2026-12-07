@@ -207,7 +207,7 @@ export default function HealthPage() {
                           <li key={e.name}>
                             <span className="plan-lift-name">{e.name}</span>
                             <span className="plan-lift-target">{e.sets} × {e.repMin === e.repMax ? e.repMin : `${e.repMin}–${e.repMax}`}</span>
-                            <span className="plan-lift-weight">{next.weightLb == null ? "—" : `${next.weightLb} lb`}</span>
+                            <span className="plan-lift-weight">{next.weightLb == null ? "—" : `${next.weightLb} lb${e.mode === "unilateral" ? "/side" : ""}`}</span>
                           </li>
                         );
                       })}

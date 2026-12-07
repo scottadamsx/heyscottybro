@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { e1rm, increment, isPersonalBest, prefillSet, progressionHistory, replaceExercise, roundLb, sessionsFor, suggestNext } from "./overload.js";
+import { e1rm, exerciseMode, increment, isPersonalBest, prefillSet, progressionHistory, replaceExercise, roundLb, sessionsFor, suggestNext } from "./overload.js";
 
 let seq = 0;
 /** session(date, "Bench", [[weight, reps], ...]) → history rows */
@@ -173,4 +173,23 @@ test("replaceExercise: swaps the named exercise, appends one that was only backe
   const appended = replaceExercise(list, "Dips", { name: "Dips", sets: 3 });
   assert.deepEqual(appended, [{ name: "Bench", sets: 3 }, { name: "Row", sets: 4 }, { name: "Dips", sets: 3 }]);
   assert.deepEqual(list, [{ name: "Bench", sets: 3 }, { name: "Row", sets: 4 }], "the original list is untouched");
+});
+
+test("exerciseMode: unilateral only when the record says so, bilateral otherwise", () => {
+  assert.equal(exerciseMode({ name: "Row", mode: "unilateral" }), "unilateral");
+  assert.equal(exerciseMode({ name: "Row", mode: "bilateral" }), "bilateral");
+  assert.equal(exerciseMode({ name: "Row" }), "bilateral", "older records with no mode are bilateral");
+  assert.equal(exerciseMode(null), "bilateral");
+});
+
+test("suggestNext: a unilateral target phrases its reasons per side", () => {
+  const history = [
+    ...session("2026-09-01", "Row", [[50, 12], [50, 12], [50, 12]]),
+    ...session("2026-09-08", "Row", [[50, 12], [50, 12], [50, 12]]),
+  ];
+  const s = suggestNext({ history, exercise: "Row", target: { ...target, mode: "unilateral" }, now: new Date("2026-09-15").getTime() });
+  assert.equal(s.kind, "increase");
+  assert.match(s.reason, /lb\/side step/);
+  const b = suggestNext({ history, exercise: "Row", target, now: new Date("2026-09-15").getTime() });
+  assert.match(b.reason, / lb step/);
 });

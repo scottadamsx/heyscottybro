@@ -6,7 +6,7 @@ import { useConfirm } from "../../hooks/useConfirm";
 import { AddExerciseModal, LogSetModal } from "../../components/health/WorkoutModals";
 import * as api from "../../api/healthApi";
 import { onDataChange } from "../../utils/dataEvents";
-import { DEFAULT_TARGET, e1rm, prefillSet, replaceExercise, sameExercise, sessionsFor, suggestNext } from "../../utils/overload";
+import { DEFAULT_TARGET, e1rm, exerciseMode, prefillSet, replaceExercise, sameExercise, sessionsFor, suggestNext } from "../../utils/overload";
 import { loadHint } from "../../utils/plates";
 import { formatDisplayDate } from "../../utils/plannerUtils";
 import { toDateStr } from "../../utils/dates";
@@ -27,7 +27,9 @@ const clock = (sec) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
 };
 const fmt = (n) => Math.round(n).toLocaleString();
-const setLabel = (s) => `${s.weightLb} × ${s.reps}`;
+const setLabel = (s, ex) => `${s.weightLb}${exerciseMode(ex) === "unilateral" ? " /side" : ""} × ${s.reps}`;
+/** "lb" or "lb/side" for a weight on this exercise. */
+const weightUnit = (ex) => (exerciseMode(ex) === "unilateral" ? "lb/side" : "lb");
 /** "+47.5 a side" next to a logged barbell set. */
 const perSideText = (totalLb, ex) => {
   const side = (Number(totalLb) - (Number(ex.barLb) || 45)) / 2;
@@ -121,7 +123,7 @@ export default function WorkoutSessionPage() {
     const before = state.history.filter((h) => sameExercise(h.exercise, item.ex.name));
     const score = e1rm(set.weightLb, set.reps);
     if (before.length && score > Math.max(...before.map((h) => e1rm(h.weightLb, h.reps)))) {
-      addToast(`New best on ${item.ex.name}: ${setLabel(set)} (est. max ${score} lb).`, "success");
+      addToast(`New best on ${item.ex.name}: ${setLabel(set, item.ex)} (est. max ${score} lb).`, "success");
     }
     if (item.ex.restSec > 0) setRest({ until: Date.now() + item.ex.restSec * 1000, exercise: item.ex.name });
   };
@@ -194,7 +196,7 @@ export default function WorkoutSessionPage() {
               <div className="exercise-head">
                 <div>
                   <h3 className="exercise-name">{ex.name}</h3>
-                  <p className="exercise-target">{ex.sets} × {ex.repMin === ex.repMax ? ex.repMin : `${ex.repMin}–${ex.repMax}`}{ex.restSec ? `, rest ${clock(ex.restSec)}` : ""}{ex.note ? `, ${ex.note}` : ""}</p>
+                  <p className="exercise-target">{ex.sets} × {ex.repMin === ex.repMax ? ex.repMin : `${ex.repMin}–${ex.repMax}`}{ex.restSec ? `, rest ${clock(ex.restSec)}` : ""}, {exerciseMode(ex) === "unilateral" ? "Unilateral · per side" : "Bilateral"}{ex.note ? `, ${ex.note}` : ""}</p>
                 </div>
                 <div className="exercise-head-actions">
                   <span className="exercise-count">{done.length}/{ex.sets}</span>
@@ -208,12 +210,12 @@ export default function WorkoutSessionPage() {
 
               {live && (
                 <p className={`exercise-suggest kind-${suggestion.kind}`}>
-                  <strong>{suggestion.weightLb == null ? "Pick a weight" : `${suggestion.weightLb} lb × ${suggestion.reps}`}</strong>
+                  <strong>{suggestion.weightLb == null ? "Pick a weight" : `${suggestion.weightLb} ${weightUnit(ex)} × ${suggestion.reps}`}</strong>
                   {loadHint(suggestion.weightLb, ex) && <span className="load-hint">{loadHint(suggestion.weightLb, ex)}</span>}
                   <span>{suggestion.reason}</span>
                 </p>
               )}
-              {last && <p className="exercise-last">Last time ({formatDisplayDate(toDateStr(new Date(last.startedAt)))}): {last.sets.map(setLabel).join(", ")}</p>}
+              {last && <p className="exercise-last">Last time ({formatDisplayDate(toDateStr(new Date(last.startedAt)))}): {last.sets.map((s) => setLabel(s, ex)).join(", ")}</p>}
               {suggestion.sessions.length > 0 && (
                 <button type="button" className="exercise-history-btn" onClick={() => setModal({ type: "history", item })}>
                   History <span aria-label={`${suggestion.sessions.length} sessions`}>{suggestion.sessions.length}</span>, {suggestion.confidence} confidence
@@ -226,7 +228,7 @@ export default function WorkoutSessionPage() {
                     <li key={s.id}>
                       <button type="button" className="set-row" onClick={() => setModal({ type: "edit", item, set: s })} aria-label={`Edit set ${s.setNumber} of ${ex.name}`}>
                         <span className="set-num">{s.setNumber}</span>
-                        <span className="set-main tabular">{s.weightLb} lb × {s.reps}</span>
+                        <span className="set-main tabular">{s.weightLb} {weightUnit(ex)} × {s.reps}</span>
                         {ex.barbell && <span className="set-side tabular">{perSideText(s.weightLb, ex)}</span>}
                         {s.rpe != null && <span className="set-rpe">RPE {s.rpe}</span>}
                         {prs.has(s.id) && <span className="health-tag tone-good">New best</span>}
@@ -240,7 +242,7 @@ export default function WorkoutSessionPage() {
               {live && (
                 <button type="button" className={`btn ${remaining > 0 ? "btn-primary" : "btn-secondary"} set-log-btn`} onClick={() => setModal({ type: "log", item })}>
                   <i className="fa-solid fa-plus" aria-hidden="true" /> {remaining > 0 ? `Log set ${prefill.setNumber}` : "Extra set"}
-                  {prefill.weightLb != null && <span className="set-log-hint">, {prefill.weightLb} lb × {prefill.reps}</span>}
+                  {prefill.weightLb != null && <span className="set-log-hint">, {prefill.weightLb} {weightUnit(ex)} × {prefill.reps}</span>}
                 </button>
               )}
             </section>
@@ -335,7 +337,7 @@ function ProgressionHistoryModal({ item, onClose }) {
   return (
     <Modal title={`${ex.name} history`} width={640} onClose={onClose}>
       <p className={`exercise-suggest kind-${suggestion.kind}`}>
-        <strong>{suggestion.weightLb == null ? "Pick a weight" : `${suggestion.weightLb} lb × ${suggestion.reps}`}</strong>
+        <strong>{suggestion.weightLb == null ? "Pick a weight" : `${suggestion.weightLb} ${weightUnit(ex)} × ${suggestion.reps}`}</strong>
         <span>{suggestion.reason}</span>
         <span>{suggestion.confidence[0].toUpperCase() + suggestion.confidence.slice(1)} confidence, using {suggestion.sessions.length} session{suggestion.sessions.length === 1 ? "" : "s"}</span>
       </p>
@@ -343,7 +345,7 @@ function ProgressionHistoryModal({ item, onClose }) {
         {suggestion.sessions.map((session) => (
           <div key={session.sessionId} className="db-list-item health-row">
             <div className="db-list-item-content">
-              <span className="db-list-item-title">{session.weightLb} lb, {session.reps.join(", ")} reps</span>
+              <span className="db-list-item-title">{session.weightLb} {weightUnit(ex)}, {session.reps.join(", ")} reps</span>
               <span className="db-list-item-subtitle">{formatDisplayDate(toDateStr(new Date(session.startedAt)))}, {session.completedSets}/{ex.sets} working sets{session.averageRpe != null ? `, avg RPE ${session.averageRpe}` : ""}</span>
             </div>
             <span className="health-row-num">{session.bestE1rm}<small> est.</small></span>

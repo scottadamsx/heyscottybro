@@ -5,7 +5,7 @@ import { cleanExercises } from "../../api/healthApi";
 import { DEFAULT_TARGET } from "../../utils/overload";
 import { DEFAULT_BAR_LB, loadHint } from "../../utils/plates";
 
-const blankExercise = () => ({ name: "", sets: DEFAULT_TARGET.sets, repMin: DEFAULT_TARGET.repMin, repMax: DEFAULT_TARGET.repMax, restSec: DEFAULT_TARGET.restSec, startWeightLb: "", barbell: false, barLb: DEFAULT_BAR_LB, note: "" });
+const blankExercise = () => ({ name: "", sets: DEFAULT_TARGET.sets, repMin: DEFAULT_TARGET.repMin, repMax: DEFAULT_TARGET.repMax, restSec: DEFAULT_TARGET.restSec, startWeightLb: "", barbell: false, barLb: DEFAULT_BAR_LB, mode: "bilateral", note: "" });
 
 /** A datalist of every exercise name you've used, so names stay consistent (history matches by name). */
 export function ExerciseNames({ id, names }) {
@@ -78,6 +78,7 @@ export function PlanEditorModal({ initial, knownNames = [], onClose, onSave }) {
               </Field>
             </div>
             <BarbellRow row={r} onChange={(k, v) => update(i, k, v)} />
+            <ModeRow row={r} onChange={(k, v) => update(i, k, v)} />
             {r.note ? <p className="field-hint">{r.note}</p> : null}
           </div>
         ))}
@@ -132,6 +133,7 @@ export function AddExerciseModal({ knownNames = [], initial = null, onClose, onS
         </Field>
       </div>
       <BarbellRow row={r} onChange={(k, v) => setR((x) => ({ ...x, [k]: v }))} />
+      <ModeRow row={r} onChange={(k, v) => setR((x) => ({ ...x, [k]: v }))} />
     </FormModal>
   );
 }
@@ -152,6 +154,23 @@ function BarbellRow({ row, onChange }) {
         </label>
       )}
       {hint && <span className="field-hint">{hint}</span>}
+    </div>
+  );
+}
+
+/** One side at a time or both together. Unilateral weights are logged per side. */
+function ModeRow({ row, onChange }) {
+  const unilateral = row.mode === "unilateral";
+  return (
+    <div className="barbell-row">
+      <label className="barbell-bar">
+        <span className="field-label">Sides</span>
+        <select value={unilateral ? "unilateral" : "bilateral"} onChange={(e) => onChange("mode", e.target.value)} aria-label="Sides">
+          <option value="bilateral">Bilateral, both sides together</option>
+          <option value="unilateral">Unilateral, one side at a time</option>
+        </select>
+      </label>
+      {unilateral && <span className="field-hint">Weights for this exercise are per side.</span>}
     </div>
   );
 }
@@ -183,6 +202,7 @@ export function LogSetModal({ exercise, prefill, reason, editing, bar, onClose, 
   const w = Number(weight);
   const step = bar?.barbell || w >= 20 || weight === "" ? 5 : 2.5;
   const hint = loadHint(w, bar);
+  const unilateral = bar?.mode === "unilateral";
   return (
     <FormModal
       title={`${exercise}, set ${prefill?.setNumber ?? 1}`}
@@ -194,7 +214,7 @@ export function LogSetModal({ exercise, prefill, reason, editing, bar, onClose, 
     >
       {reason && <p className="set-reason"><i className="fa-solid fa-arrow-trend-up" aria-hidden="true" /> {reason}</p>}
       <div className="set-steppers">
-        <Stepper label="Weight" value={weight} onChange={setWeight} step={step} suffix={hint || "lb"} />
+        <Stepper label={unilateral ? "Weight (per side)" : "Weight"} value={weight} onChange={setWeight} step={step} suffix={hint || (unilateral ? "lb/side" : "lb")} />
         <Stepper label="Reps" value={reps} onChange={setReps} step={1} inputMode="numeric" />
       </div>
       <Field label="How hard? RPE 1–10 (optional)" hint="10 = nothing left, 8 = two reps left in the tank.">

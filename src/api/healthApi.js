@@ -249,6 +249,7 @@ export function cleanExercises(list) {
     if (!(repMin >= 1 && repMax >= repMin && repMax <= 100)) throw new Error(`${name}: reps must be a range like 8–12.`);
     if (!(restSec >= 0 && restSec <= 900)) throw new Error(`${name}: rest must be 0–900 seconds.`);
     const row = { name, sets, repMin, repMax, restSec, note: String(e.note || "").slice(0, 300) };
+    if (e.mode === "unilateral") row.mode = "unilateral"; // one side at a time; the weight is per side
     if (Number(e.startWeightLb) > 0) row.startWeightLb = Number(e.startWeightLb);
     if (e.barbell) {
       const bar = Math.round(Number(e.barLb ?? DEFAULT_BAR_LB));
