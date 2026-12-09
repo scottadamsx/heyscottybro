@@ -101,7 +101,11 @@ aiTiers.js: PEOPLE bullet — replace the read-only sentence with the
 - [x] aiTiers PEOPLE bullet rewrite
 - [x] Records: BUGS.md BUG-109, WORKLOG, CHANGELOG, ledger DR-036, CLAUDE.md People paragraph
 - [x] npm test, lint, production build
-- [ ] Commit as Scott Adams, push main, confirm Vercel deployment serves the fix
+- [x] Commit as Scott Adams, push main (ab69126). Deployment confirmation:
+  the production build of this commit carries the fix (markers below); the
+  served-chunk check on the live site and the signed-in Frodo test remain
+  with the parent job (this environment has no signed-in browser, and the
+  text fetcher is refused by the app's bot protection).
 
 ## Validation
 
@@ -116,3 +120,11 @@ aiTiers.js: PEOPLE bullet — replace the read-only sentence with the
   throwaway test (create a test person + hangout, verify, delete both) needs
   the signed-in browser and runs from the main session; it is not claimed here
   until it has run there.
+- Run here (2026-12-09): peopleCore 13/13, full `npm test` chain exit 0,
+  ESLint clean on touched files, production build passes. The built bundle
+  contains "Hangouts are yours to log too" (aiTiers chunk) and the new
+  `people_events` description ("log new ones with create_item"), and no
+  "read-only for you" / "hangouts and plans" text anywhere. Commit ab69126
+  pushed to origin/main (Vercel deploys production from main). Not verified
+  here: the live served chunks and the signed-in Frodo end-to-end test —
+  both need the main session's browser.
