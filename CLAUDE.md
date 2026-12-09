@@ -129,7 +129,10 @@ may carry one picture: the doc's `photo` field holds a storage path in the
 private `bug-screenshots` bucket (`<uid>/people/<personId>/…`), the host
 supplies Orbit its storage through `configureOrbit`'s `media` capability, and
 an agent setting `photo` to a chat-staged screenshot path claims it by copy
-into the person's folder before the write.
+into the person's folder before the write. Since DR-036 the Library's
+`people_events` collection also creates events (hangouts, calls, plans)
+through the same API — the LogModal's exact `PUT /api/orbit/events/:id` —
+with person ids on write and names on read; update and delete stay closed.
 
 Vercel Hobby allows **12 functions**, and every non-underscore `.js` in `api/`
 counts (tests too — keep them out of `api/`). `api/` is at 12, so a new

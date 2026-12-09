@@ -2,6 +2,13 @@
 
 Append-only record of completed workspace changes. Git remains the line-level history; this log explains intent and outcome in plain language.
 
+## 2026-12-09 — BUG-109: Frodo can log hangouts in Orbit
+
+- Scott reported, with a screenshot, that Frodo refused to record his Dec 8 hangout with Uzair in Orbit ("People events are read-only for me") while happily updating Uzair's profile notes in the same turn, and sent him to the People UI to log it himself.
+- Root cause: the Library registered `people_events` with `load` only (the DR-034 carve-out), so the write tools refused it as read-only, the prompt catalog tagged it `[read-only]`, and Frodo's system prompt said so in words. The carve-out assumed Orbit's internal Journal–Orbit interview flow covers hangout logging; Frodo cannot use that flow, so the assistant had no path at all.
+- Fix: `people_events` gains create through Orbit's own API (DR-036), the same `PUT /api/orbit/events/:id` the People UI's LogModal makes, so Orbit's validation, unknown-person refusal and exact-duplicate refusal govern agent writes. New pure `buildNewPersonEventDoc` + `flattenPersonEventDoc` in peopleCore, `createPersonEvent` in peopleApi, spec/field/description changes in aiLibrary, and the PEOPLE prompt bullet rewritten in aiTiers. Create only; update/delete stay closed; a person who is new is created first through the existing `people` create.
+- Verification: peopleCore suite 13/13 (including the built document run through Orbit's own `validateEvent`), full `npm test` chain passes, ESLint clean on touched files, production build passes, built bundle carries the new prompt text and no `people_events` read-only claim. Live verification on the deployed build (bundle check plus a signed-in Frodo throwaway test with cleanup) runs from the main session.
+
 ## 2026-12-05 — BUG-107: exercises added during a live workout can now be edited
 
 - Scott reported he could not edit a new exercise he created during an active workout.

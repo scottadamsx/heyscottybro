@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  buildNewPersonDoc, flattenPersonDoc, mergePersonUpdate, parseFactsString,
+  buildNewPersonDoc, buildNewPersonEventDoc, flattenPersonDoc, flattenPersonEventDoc, mergePersonUpdate, parseFactsString,
 } from "./peopleCore.js";
+import { validateEvent } from "../../orbit/src/lib/validate.js";
 
 test("parseFactsString reads label: value pairs and tolerates empty input", () => {
   assert.deepEqual(parseFactsString("Work: Anderson's Butcher; Gym: wants to train together"), [
@@ -116,4 +117,52 @@ test("photo rides through create, update and the read model as a plain path", ()
 test("a non-string photo is refused on create and update", () => {
   assert.throws(() => buildNewPersonDoc({ name: "A", photo: 42 }, "t"), /photo must be a stored image path/);
   assert.throws(() => mergePersonUpdate({ name: "A" }, { photo: { path: "x" } }), /photo must be a stored image path/);
+});
+
+test("buildNewPersonEventDoc saves the same shape as the People UI's LogModal", () => {
+  const doc = buildNewPersonEventDoc({
+    date: "2026-12-08",
+    people: ["p_uzair", "p_uzair", "p_scott"],
+    notes: "  Watched Kill Tony, Dominos on him  ",
+  }, "2026-12-09");
+  assert.deepEqual(doc, {
+    date: "2026-12-08",
+    kind: "Hangout",
+    title: "Hangout",
+    people: ["p_uzair", "p_scott"],
+    updates: {},
+    notes: "Watched Kill Tony, Dominos on him",
+    status: "done",
+  });
+  // The built document must pass Orbit's own server validation unchanged in kind.
+  const v = validateEvent(doc, "2026-12-09");
+  assert.equal(v.ok, true, v.errors?.join("; "));
+});
+
+test("buildNewPersonEventDoc plans future dates and refuses done-in-the-future", () => {
+  const doc = buildNewPersonEventDoc({ date: "2026-12-20", kind: "Dinner", title: "Family dinner", people: ["p_1"] }, "2026-12-09");
+  assert.equal(doc.status, "planned");
+  assert.equal(doc.title, "Family dinner");
+  assert.throws(
+    () => buildNewPersonEventDoc({ date: "2026-12-20", people: ["p_1"], status: "done" }, "2026-12-09"),
+    /future event can only be planned/,
+  );
+});
+
+test("buildNewPersonEventDoc refuses bad dates, unknown kinds and missing people", () => {
+  assert.throws(() => buildNewPersonEventDoc({ date: "2026-02-31", people: ["p_1"] }, "2026-12-09"), /real date/);
+  assert.throws(() => buildNewPersonEventDoc({ date: "2026-12-08", people: ["p_1"], kind: "Brunch" }, "2026-12-09"), /unknown kind/);
+  assert.throws(() => buildNewPersonEventDoc({ date: "2026-12-08", people: [] }, "2026-12-09"), /at least one person/);
+  assert.throws(() => buildNewPersonEventDoc({ date: "2026-12-08", people: "Uzair" }, "2026-12-09"), /at least one person/);
+  assert.throws(() => buildNewPersonEventDoc({ date: "2026-12-08", people: ["p_1"], status: "maybe" }, "2026-12-09"), /unknown status/);
+});
+
+test("flattenPersonEventDoc joins names and defaults the status, like the reads always did", () => {
+  const row = flattenPersonEventDoc("e_1",
+    { date: "2026-12-08", title: "Kill Tony night", kind: "Hangout", people: ["p_1", "p_gone"], notes: "n" },
+    { p_1: "Uzair" });
+  assert.deepEqual(row, {
+    id: "e_1", date: "2026-12-08", title: "Kill Tony night", kind: "Hangout",
+    status: "done", people: "Uzair, p_gone", notes: "n",
+  });
 });

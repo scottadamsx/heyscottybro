@@ -7,8 +7,9 @@
 import { newId } from "../../orbit/src/lib/ids.js";
 import { supabase, getAuthHeaders } from "../utils/supabase";
 import { isChatStagingPath, isOwnedPersonPhotoPath } from "../utils/storageKeys";
+import { toDateStr } from "../utils/dates";
 import { uid } from "./_base";
-import { buildNewPersonDoc, flattenPersonDoc, mergePersonUpdate } from "./peopleCore";
+import { buildNewPersonDoc, buildNewPersonEventDoc, flattenPersonDoc, flattenPersonEventDoc, mergePersonUpdate } from "./peopleCore";
 import { claimPersonPhoto, removePersonPhoto } from "./peoplePhotoStorage";
 
 const PAGE = 1000;
@@ -36,15 +37,7 @@ export async function loadPeople() {
 export async function loadPeopleEvents() {
   const [people, events] = await Promise.all([allDocs("orbit_people"), allDocs("orbit_events")]);
   const names = Object.fromEntries(people.map((p) => [p.id, p.doc.name]));
-  return events.map(({ id, doc }) => ({
-    id,
-    date: doc.date,
-    title: doc.title,
-    kind: doc.kind,
-    status: doc.status || "done",
-    people: (doc.people || []).map((p) => names[p] || p).join(", "),
-    notes: doc.notes || "",
-  }));
+  return events.map(({ id, doc }) => flattenPersonEventDoc(id, doc, names));
 }
 
 /** One call to Orbit's API — the People UI's file adapter, same contract. */
@@ -109,4 +102,19 @@ export async function updatePerson(id, data) {
     removePersonPhoto(oldPhoto).catch((e) => console.warn("[peopleApi] replaced picture cleanup failed:", e.message));
   }
   return flattenPersonDoc(id, stored);
+}
+
+/**
+ * Log a hangout (or call, text, plan…) in Orbit: the same PUT the People UI's
+ * LogModal makes, so Orbit's validation, unknown-person refusal and exact
+ * duplicate refusal (same date, kind and people) govern agent writes too.
+ * No allowDuplicate — a duplicate surfaces as the error, never a second copy.
+ */
+export async function createPersonEvent(data) {
+  const doc = buildNewPersonEventDoc(data, toDateStr(new Date()));
+  const id = newId("e");
+  const out = await orbitRequest("PUT", `/events/${encodeURIComponent(id)}`, doc);
+  const people = await allDocs("orbit_people");
+  const names = Object.fromEntries(people.map((p) => [p.id, p.doc.name]));
+  return flattenPersonEventDoc(id, out.value || doc, names);
 }

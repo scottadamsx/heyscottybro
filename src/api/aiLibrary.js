@@ -34,7 +34,8 @@ import { loadAccountability, saveAccountability } from "./accountabilityApi";
 import { validateHabitSchedule } from "../utils/habitSchedule";
 import { getConnectionStatus, loadAgentActions } from "./plannerApi";
 import { loadGrades } from "./gradesApi";
-import { createPerson, loadPeople, loadPeopleEvents, updatePerson } from "./peopleApi";
+import { createPerson, createPersonEvent, loadPeople, loadPeopleEvents, updatePerson } from "./peopleApi";
+import { PERSON_EVENT_KINDS } from "./peopleCore";
 import { loadProfile as loadHealthProfile, loadFood as loadHealthFood, loadWeights as loadHealthWeights, loadHistory as loadLiftHistory } from "./healthApi";
 import { loadDocuments } from "./documentsApi";
 import { loadReceipts } from "./groceryApi";
@@ -370,20 +371,24 @@ const COLLECTIONS = {
     create: createPerson,
     update: updatePerson,
   },
+  // Writable through Orbit's own API, exactly like `people` (DR-036): logging a
+  // hangout is the same PUT the People UI's LogModal makes, so Orbit's
+  // validation, unknown-person refusal and duplicate refusal govern it.
   people_events: {
-    description: "Time Scott spent with people (People space): hangouts, calls, texts, plans — read-only. people = names of who was there; status done, planned or skipped.",
+    description: "Time Scott spent with people (People space): hangouts, calls, texts, plans — you can log new ones with create_item, through Orbit's own API (this is how a hangout gets recorded in Orbit). Reads show people as names; on create, people = an array of person ids from the people collection — query people for the id first, and create the person there first if they're new. title defaults to the kind. status defaults to planned for a future date, done otherwise; a future date can only be planned. An exact duplicate (same date, kind and people) is refused by Orbit — report it as already logged, never force it. No update or delete: corrections stay Scott's call in the People UI.",
     dateField: "date",
     searchFields: ["title", "kind", "people", "notes"],
     defaultFields: ["id", "date", "title", "kind", "people", "status"],
     fields: {
-      date: { type: "date" },
+      date: { type: "date", required: true },
       title: { type: "string" },
-      kind: { type: "string" },
+      kind: { type: "enum", values: PERSON_EVENT_KINDS, description: "The occasion kind; defaults to Hangout" },
       status: { type: "enum", values: ["done", "planned", "skipped"] },
-      people: { type: "string" },
+      people: { type: "array", required: true, description: "On create: an array of person ids from the people collection. Reads return the people's names as text instead." },
       notes: { type: "string", long: true },
     },
     load: loadPeopleEvents,
+    create: createPersonEvent,
   },
   gap_watchers: {
     description: "Connected Pages gap watchers — read-only. One row per watcher episode: watcher_key (meals-week, grocery-budget-week), scope_id (the week start), status (active, resolved, suppressed, expired), and the reminder it raised. Watchers are driven by the app, not by hand.",
